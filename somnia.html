@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://raw.githubusercontent.com https://accounts.google.com https://*.trycloudflare.com https://*.loca.lt; script-src 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://accounts.google.com; frame-src https://accounts.google.com; img-src https://*.googleusercontent.com https://*.gstatic.com data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self' https://raw.githubusercontent.com https://accounts.google.com https://*.trycloudflare.com https://*.loca.lt; script-src 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://accounts.google.com; frame-src https://accounts.google.com; img-src https://*.googleusercontent.com https://*.gstatic.com data:; base-uri 'none'; form-action 'none'">
 <title>Somnia Romana · Private playtest</title>
 <style>
 :root{color-scheme:dark;font:16px/1.56 system-ui,sans-serif;color:#ffefd4;background:#081f2a}
@@ -36,9 +36,9 @@ const note=document.getElementById('note')
 const pub='MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEArGyictIi3BCjuLomF5VJvNtlsT+ekOT/+X513460Ebct/391Wm9m4/VsC9jMG6YrOhbhVQdtnjltgA88aLS7c1MlyPePQWYfIX+EoiQjuSeVXYEUMxX9zwBv8z6hK6TLLcFMDUVjONc51twbYMQgr76srDKpJegoqKcaFJ7N+3W069CE84lnVcVZuYGw8C5q0T8pahCSTn2Cm9RwNfcd93lxcxIQcDOHJt8jSIC1MwjAEzJcJy7jYnWki8ui1Hx7ZEgKe4MOGmIZl53NksOMGgbW4+D7iSV6fANFXIE5lHsDAii2a6e7Yx7kITzO/38pw4BYDWx5YbSXcRIifGTaxWjYiu/QBt+kkne7SnOIGh6Uf/W2EziUKTdOd6GYYt8seQ6lLB3oR5DoIiFWbjJ/LZSSLpycq2/yZlDCPrYmddv+xRK9uu3gt2nsQSqSWt67JTNKuVL4eEo4abSJwaWfswJmqAHdUsXxHReICuSFIHPjm9TpRwYyclOqEt1vOhMnAgMBAAE='
 const bytes=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0))
 const restart='Go back to Somnia Romana and start sign-in again.'
-async function endpoint(){
-  const url='https://raw.githubusercontent.com/hughleat/tenkay-invite/main/somnia-endpoint.json?now='+Date.now()
-  const doc=await (await fetch(url,{redirect:'error',cache:'no-store',credentials:'omit'})).json()
+async function signedUrl(base){
+  const url=base+'somnia-endpoint.json?now='+Date.now()
+  const doc=await (await fetch(url,{redirect:'error',cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(7000)})).json()
   const {apiBaseUrl,expires,signature}=doc
   if(!/^https:\/\/[a-z0-9][a-z0-9-]{1,62}\.(?:trycloudflare\.com|loca\.lt)$/.test(apiBaseUrl) ||
      !/^[0-9]{10}$/.test(expires)||Number(expires)<Date.now()/1000||Number(expires)>Date.now()/1000+87000) throw Error()
@@ -46,7 +46,16 @@ async function endpoint(){
   const key=await crypto.subtle.importKey('spki',bytes(pub),alg,false,['verify'])
   const msg=new TextEncoder().encode('somnia-v1\n'+apiBaseUrl+'\n'+expires)
   if(!await crypto.subtle.verify(alg,key,bytes(signature),msg))throw Error()
-  return apiBaseUrl
+  return {url:apiBaseUrl,expires:Number(expires)}
+}
+async function endpoint(){
+  const sources=['https://raw.githubusercontent.com/hughleat/tenkay-invite/main/',
+    'https://hughleat.github.io/tenkay-invite/',
+    'https://raw.githubusercontent.com/hughleat/tenkay-invite/refs/heads/main/']
+  const found=await Promise.allSettled(sources.map(signedUrl))
+  const valid=found.filter(item=>item.status==='fulfilled').map(item=>item.value)
+  if(!valid.length)throw Error()
+  return valid.sort((a,b)=>b.expires-a.expires)[0].url
 }
 async function begin(){
   if(window.top!==window||!/^[0-9a-f]{64}$/.test(verifier))throw Error()
