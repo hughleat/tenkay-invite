@@ -72,7 +72,7 @@ async function begin(){
         const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('somnia-login')},aes,data)
         const box=btoa(String.fromCharCode(...new Uint8Array(wrapped),...iv,...new Uint8Array(cipher)))
         const res=await fetch(url+'/auth/google',{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',
-          headers:{'Content-Type':'text/plain'},body:JSON.stringify({box})})
+          headers:{'Content-Type':'text/plain','Bypass-Tunnel-Reminder':'1'},body:JSON.stringify({box})})
         if(res.status===403){message.textContent='This account isn’t on the playtest list. '+restart;return}
         if(!res.ok)throw Error()
         const resultBox=bytes((await res.json()).box)
