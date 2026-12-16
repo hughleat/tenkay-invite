@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://raw.githubusercontent.com https://accounts.google.com https://*.trycloudflare.com https://*.loca.lt; script-src 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://accounts.google.com; frame-src https://accounts.google.com; img-src https://*.googleusercontent.com https://*.gstatic.com data:; base-uri 'none'; form-action 'none'">
+<title>Somnia Romana · Private playtest</title>
+<style>
+:root{color-scheme:dark;font:16px/1.56 system-ui,sans-serif;color:#ffefd4;background:#081f2a}
+body{margin:0;display:grid;place-items:center;min-height:100svh;background:radial-gradient(ellipse at center,#184550,transparent 75%)}
+main{padding:32px 22px 25px;text-align:center;max-width:380px}
+svg{width:80px;stroke:#efbe76;fill:none;stroke-width:1.7;stroke-linecap:round}
+h1{font:normal clamp(32px,9vw,45px) Georgia,serif;margin:6px 0}
+small{color:#efbe76;text-transform:uppercase;font-weight:600;letter-spacing:.22em}
+#button{display:flex;justify-content:center;margin:24px auto}
+#code{display:block;font:600 44px ui-monospace,monospace;letter-spacing:.12em;color:#ffce80}
+footer{font-size:14px;color:#c5d8d7;border-top:1px solid #41636a;padding-top:18px;margin-top:28px}
+</style>
+</head>
+<body><main>
+<svg viewBox="0 0 80 59" aria-hidden="true"><path d="M40 50 Q29 40 10 43 V14 Q28 10 40 22 Q52 10 70 14 V43 Q51 40 40 50 V22 M5 20 V48 Q22 45 40 55 Q58 45 75 48 V20 M40 2 Q39 10 33 10 Q39 10 40 17 Q41 10 47 10 Q41 10 40 2Z"/></svg>
+<h1>Somnia Romana</h1><small>Private playtest</small>
+<p id="message" role="status">Checking the school register…</p>
+<div id="button"></div><output id="code"></output>
+<footer id="note">Only invited Google accounts can play. The game keeps your saves on your device.</footer>
+</main>
+<script>
+'use strict'
+const verifier=location.hash.slice(1)
+const enc=new TextEncoder()
+const loginKey='MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAqgEUv9kTr3epCqMgTK0axD/vGIYwj53COiRMJ4xQ2W30IahWg12dONzyBLh996nDHhT4fLhPKTNcn3zyLAsesyIRAB8PaTUZ3THRDj0MURGz9E/NDraJXOTJO2MzzKe+vrtxnXSfPbVkMCUdzsosjtBGyEmtkNZS08c0Xyq4eiE4g9di8mRmDXFBjXcxKfd1kFRogQVJvuKaD3Ck3duFLwVW7sNdAG66oyYWxcsi7ue3w3CInZY0fPnaGDq9zVI86L53puwYyQ4v/FtjZNuoATcXeeUmhsVcihLdk8ydDNY2NY6eJMqLF5bXkbk+vguZc3/1Lh/4SGGd1XRhhoo+iWvOWzCp29aMd08K/6kUxZeLieny02MB3meublmUHsCXMzUpMLca7eCKBYof0dES1rij1CAVHGtnZfeQz79xwGfiJijYQJCUwjsKnkWA5WOB+55/PojY7kQUfKmS46LpksaZZpR1TB3lcDHBZPLEnHT5Dy9FKBOOokfhRg/gDn5jAgMBAAE='
+history.replaceState(null,'',location.pathname)
+const message=document.getElementById('message'), button=document.getElementById('button')
+const note=document.getElementById('note')
+const pub='MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEArGyictIi3BCjuLomF5VJvNtlsT+ekOT/+X513460Ebct/391Wm9m4/VsC9jMG6YrOhbhVQdtnjltgA88aLS7c1MlyPePQWYfIX+EoiQjuSeVXYEUMxX9zwBv8z6hK6TLLcFMDUVjONc51twbYMQgr76srDKpJegoqKcaFJ7N+3W069CE84lnVcVZuYGw8C5q0T8pahCSTn2Cm9RwNfcd93lxcxIQcDOHJt8jSIC1MwjAEzJcJy7jYnWki8ui1Hx7ZEgKe4MOGmIZl53NksOMGgbW4+D7iSV6fANFXIE5lHsDAii2a6e7Yx7kITzO/38pw4BYDWx5YbSXcRIifGTaxWjYiu/QBt+kkne7SnOIGh6Uf/W2EziUKTdOd6GYYt8seQ6lLB3oR5DoIiFWbjJ/LZSSLpycq2/yZlDCPrYmddv+xRK9uu3gt2nsQSqSWt67JTNKuVL4eEo4abSJwaWfswJmqAHdUsXxHReICuSFIHPjm9TpRwYyclOqEt1vOhMnAgMBAAE='
+const bytes=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0))
+const restart='Go back to Somnia Romana and start sign-in again.'
+async function endpoint(){
+  const url='https://raw.githubusercontent.com/hughleat/tenkay-invite/main/somnia-endpoint.json?now='+Date.now()
+  const doc=await (await fetch(url,{redirect:'error',cache:'no-store',credentials:'omit'})).json()
+  const {apiBaseUrl,expires,signature}=doc
+  if(!/^https:\/\/[a-z0-9][a-z0-9-]{1,62}\.(?:trycloudflare\.com|loca\.lt)$/.test(apiBaseUrl) ||
+     !/^[0-9]{10}$/.test(expires)||Number(expires)<Date.now()/1000||Number(expires)>Date.now()/1000+87000) throw Error()
+  const alg={name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'}
+  const key=await crypto.subtle.importKey('spki',bytes(pub),alg,false,['verify'])
+  const msg=new TextEncoder().encode('somnia-v1\n'+apiBaseUrl+'\n'+expires)
+  if(!await crypto.subtle.verify(alg,key,bytes(signature),msg))throw Error()
+  return apiBaseUrl
+}
+async function begin(){
+  if(window.top!==window||!/^[0-9a-f]{64}$/.test(verifier))throw Error()
+  const nonce=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(verifier))),b=>b.toString(16).padStart(2,'0')).join('')
+  const url=await endpoint()
+  const script=document.createElement('script')
+  script.src='https://accounts.google.com/gsi/client'
+  await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;document.head.append(script)})
+  message.textContent='Sign in with the Google account on your invitation.'
+  google.accounts.id.initialize({
+    client_id:'820963571063-4tg7gv9tdbushnhv9jsqk9jp6mkj3299.apps.googleusercontent.com',
+    nonce,auto_select:false,ux_mode:'popup',
+    callback:async result=>{
+      button.replaceChildren()
+      message.textContent='Checking your invitation…'
+      try{
+        const rsa={name:'RSA-OAEP',hash:'SHA-256'}
+        const key=await crypto.subtle.importKey('spki',bytes(loginKey),rsa,false,['encrypt'])
+        const raw=crypto.getRandomValues(new Uint8Array(32)),iv=crypto.getRandomValues(new Uint8Array(12))
+        const aes=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt'])
+        const wrapped=await crypto.subtle.encrypt(rsa,key,raw)
+        const data=enc.encode(JSON.stringify({verifier,idToken:result.credential}))
+        const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('somnia-login')},aes,data)
+        const box=btoa(String.fromCharCode(...new Uint8Array(wrapped),...iv,...new Uint8Array(cipher)))
+        const res=await fetch(url+'/auth/google',{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',
+          headers:{'Content-Type':'text/plain'},body:JSON.stringify({box})})
+        if(res.status===403){message.textContent='This account isn’t on the playtest list. '+restart;return}
+        if(!res.ok)throw Error()
+        const resultBox=bytes((await res.json()).box)
+        const code=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:resultBox.slice(0,12),additionalData:enc.encode('somnia-code')},aes,resultBox.slice(12)))
+        if(!/^[0-9]{6}$/.test(code))throw Error()
+        message.textContent='Return to the game and enter this code.'
+        document.getElementById('code').textContent=code
+        note.textContent='Valid for two minutes on the device that started sign-in. Keep this code to yourself.'
+        setTimeout(()=>{document.getElementById('code').textContent='';message.textContent=restart;note.textContent='This code has expired.'},120000)
+      }catch{message.textContent=restart}
+    }
+  })
+  google.accounts.id.renderButton(button,{theme:'outline',size:'large',type:'standard',shape:'pill',width:260})
+}
+begin().catch(()=>{message.textContent=restart})
+</script>
+</body></html>
